@@ -1,8 +1,14 @@
-
 import { useEffect, useRef, useState } from "react";
 import { IconButton } from "./IconButton";
-import { Minus, Plus, ZoomIn, ZoomOut, Hand, Grab, MousePointer, SquareDashedMousePointer, Eraser } from "lucide-react";
 import {
+    Minus,
+    Plus,
+    ZoomIn,
+    ZoomOut,
+    Hand,
+    MousePointer,
+    SquareDashedMousePointer,
+    Eraser,
     Circle,
     Pencil,
     Square,
@@ -30,25 +36,59 @@ export function Canvas({
     roomId: string;
 }) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
+
     const [game, setGame] = useState<Game>();
     const [selectedTool, setSelectedTool] = useState<Tool>("circle");
     const [selectedColor, setSelectedColor] = useState(colors[0]);
     const [strokeWidth, setStrokeWidth] = useState<number>(1);
 
+    /*
+     * Update the Game tool whenever selectedTool changes.
+     */
     useEffect(() => {
         game?.setTool(selectedTool);
     }, [selectedTool, game]);
 
+    /*
+     * IMPORTANT:
+     * Game depends on both roomId and socket.
+     *
+     * Do NOT use [canvasRef] here.
+     */
     useEffect(() => {
-        if (canvasRef.current) {
-            const g = new Game(canvasRef.current, roomId, socket);
-            setGame(g);
-
-            return () => {
-                g.destroy();
-            };
+        if (!canvasRef.current) {
+            console.error("Canvas: canvasRef is missing");
+            return;
         }
-    }, [canvasRef]);
+
+        if (!roomId) {
+            console.error("Canvas: roomId is missing");
+            return;
+        }
+
+        if (!socket) {
+            console.error("Canvas: socket is missing");
+            return;
+        }
+
+        console.log("Creating Game with:", {
+            roomId,
+            socketReadyState: socket.readyState,
+        });
+
+        const g = new Game(
+            canvasRef.current,
+            roomId,
+            socket
+        );
+
+        setGame(g);
+
+        return () => {
+            console.log("Destroying Game for room:", roomId);
+            g.destroy();
+        };
+    }, [roomId, socket]);
 
     return (
         <div
@@ -61,8 +101,8 @@ export function Canvas({
                 ref={canvasRef}
                 width={window.innerWidth}
                 height={window.innerHeight}
-            >
-            </canvas>
+            />
+
             <Topbar
                 setSelectedTool={setSelectedTool}
                 selectedTool={selectedTool}
@@ -75,23 +115,23 @@ export function Canvas({
     );
 }
 
-function Topbar(
-    {
-        selectedTool,
-        setSelectedTool,
-        selectedColor,
-        setSelectedColor,
-        strokeWidth,
-        setStrokeWidth,
-    }: {
-        selectedTool: Tool;
-        setSelectedTool: (s: Tool) => void;
-        selectedColor: { hex: string; name: string };
-        setSelectedColor: (s: { hex: string; name: string }) => void;
-        strokeWidth: number;
-        setStrokeWidth: (s: number) => void;
-    },
-) {
+function Topbar({
+    selectedTool,
+    setSelectedTool,
+    selectedColor,
+    setSelectedColor,
+    strokeWidth,
+    setStrokeWidth,
+}: {
+    selectedTool: Tool;
+    setSelectedTool: (s: Tool) => void;
+    selectedColor: { hex: string; name: string };
+    setSelectedColor: (
+        s: { hex: string; name: string }
+    ) => void;
+    strokeWidth: number;
+    setStrokeWidth: (s: number) => void;
+}) {
     return (
         <div
             style={{
@@ -102,13 +142,13 @@ function Topbar(
                 transform: "translateX(-50%)",
             }}
         >
-            <div className="flex gap-t items-center justify-center bg-slate-950 border border-gray-700 rounded-2xl px-4">
+            <div className="flex gap-1 items-center justify-center bg-slate-950 border border-gray-700 rounded-2xl px-4">
                 <div className="flex gap-4 m-2">
                     <MousePointer className="text-gray-600 text-sm" />
                     <Hand className="text-gray-600 text-sm" />
                     <Eraser className="text-gray-600 text-sm" />
                 </div>
-                
+
                 <IconButton
                     onClick={() => {
                         setSelectedTool("pencil");
@@ -116,14 +156,14 @@ function Topbar(
                     activated={selectedTool === "pencil"}
                     icon={<Pencil />}
                 />
+
                 <IconButton
                     onClick={() => {
                         setSelectedTool("rect");
                     }}
                     activated={selectedTool === "rect"}
                     icon={<Square />}
-                >
-                </IconButton>
+                />
 
                 <IconButton
                     onClick={() => {
@@ -131,40 +171,60 @@ function Topbar(
                     }}
                     activated={selectedTool === "circle"}
                     icon={<Circle />}
+                />
+
+                <label
+                    htmlFor="color"
+                    className="text-gray-200 font-medium pr-2 hidden md:block sm:block"
                 >
-                </IconButton>
-                <label htmlFor="color" className="text-gray-200 font-medium pr-2 hidden md:block sm:block">
-                    Stroke 
+                    Stroke
                 </label>
-                <button id="color" className="bg-white/80 rounded full px-2 py-2"></button>
+
+                <button
+                    id="color"
+                    className="bg-white/80 rounded-full px-2 py-2"
+                />
+
                 <div className="flex gap-1 pl-4">
                     <label className="text-gray-600 text-md font-medium hidden md:block sm:block">
                         Width
                     </label>
+
                     <div className="flex gap-1">
                         <Plus
-                            onClick={() => setStrokeWidth(strokeWidth + 1)}
+                            onClick={() =>
+                                setStrokeWidth(strokeWidth + 1)
+                            }
                             className="border border-gray-800 rounded-md text-gray-600"
                         />
+
                         <Minus
-                            onClick={() => setStrokeWidth(strokeWidth - 1)}
+                            onClick={() =>
+                                setStrokeWidth(
+                                    Math.max(1, strokeWidth - 1)
+                                )
+                            }
                             className="border border-gray-800 rounded-md text-gray-600"
                         />
-                        <span className="font-medium font-sans text-gray-100">{strokeWidth}px</span>
+
+                        <span className="font-medium font-sans text-gray-100">
+                            {strokeWidth}px
+                        </span>
                     </div>
+
                     <div className="flex gap-2 pl-5">
-                        <span className="font-medium text-md font-sans text-gray-600 hidden md:block sm:block">Zoom</span>
-                        <ZoomIn
-                            className="rounded-md text-gray-600 hidden md:block sm:block"
-                        />
-                        <ZoomOut
-                            className="rounded-md text-gray-600 hidden disabled md:block sm:block"
-                        />
+                        <span className="font-medium text-md font-sans text-gray-600 hidden md:block sm:block">
+                            Zoom
+                        </span>
+
+                        <ZoomIn className="rounded-md text-gray-600 hidden md:block sm:block" />
+
+                        <ZoomOut className="rounded-md text-gray-600 hidden md:block sm:block" />
+
                         <SquareDashedMousePointer className="rounded-md text-gray-600 hidden md:block sm:block" />
                     </div>
                 </div>
             </div>
         </div>
     );
-    
 }

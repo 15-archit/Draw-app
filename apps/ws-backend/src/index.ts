@@ -11,87 +11,272 @@ interface User {
 export function createWebSocketServer(port: number) {
   const users: User[] = [];
 
-  const wss = new WebSocketServer({ port });
+  const wss = new WebSocketServer({
+    port,
+  });
 
-  wss.on("connection", function connection(ws, request) {
-    const url = request.url;
+  wss.on(
+    "connection",
+    function connection(ws, request) {
+      const url = request.url;
 
-    if (!url) {
-      return;
-    }
-
-    const queryParams = new URLSearchParams(url.split("?")[1]);
-    const token = queryParams.get("token") || "";
-
-    const userId = checkUser(token);
-
-    if (userId == null) {
-      ws.close();
-      return null;
-    }
-
-    users.push({
-      userId,
-      rooms: [],
-      ws,
-    });
-
-    ws.on("message", async function message(data) {
-      let parsedData;
-
-      if (typeof data !== "string") {
-        parsedData = JSON.parse(data.toString());
-      } else {
-        parsedData = JSON.parse(data);
+      if (!url) {
+        ws.close();
+        return;
       }
 
-      if (parsedData.type === "join_room") {
-        const user = users.find((x) => x.ws === ws);
+      const queryParams = new URLSearchParams(
+        url.split("?")[1]
+      );
 
-        user?.rooms.push(parsedData.roomId);
-      }
+      const token =
+        queryParams.get("token") || "";
 
-      if (parsedData.type === "leave_room") {
-        const user = users.find((x) => x.ws === ws);
+      const userId = checkUser(token);
 
-        if (!user) {
-          return;
-        }
-
-        user.rooms = user.rooms.filter(
-          (x) => x !== parsedData.room
+      if (userId == null) {
+        console.log(
+          "Invalid WebSocket token"
         );
+
+        ws.close();
+        return;
       }
 
-      console.log("message received");
-      console.log(parsedData);
+      users.push({
+        userId,
+        rooms: [],
+        ws,
+      });
 
-      if (parsedData.type === "chat") {
-        const roomId = parsedData.roomId;
-        const message = parsedData.message;
+      console.log(
+        "WebSocket user connected:",
+        userId
+      );
 
-        await prismaClient.chat.create({
-          data: {
-            roomId: Number(roomId),
-            message,
-            userId,
-          },
-        });
+      ws.on(
+        "message",
+        async function message(data) {
+          try {
+            const parsedData =
+              JSON.parse(data.toString());
 
-        users.forEach((user) => {
-          if (user.rooms.includes(roomId)) {
-            user.ws.send(
-              JSON.stringify({
-                type: "chat",
-                message: message,
-                roomId,
-              })
+            console.log(
+              "Message received:",
+              parsedData
+            );
+
+            const user = users.find(
+              (x) => x.ws === ws
+            );
+
+            if (!user) {
+              return;
+            }
+
+            /*
+             * JOIN ROOM
+             */
+            if (
+              parsedData.type ===
+              "join_room"
+            ) {
+              const roomId =
+                String(parsedData.roomId);
+
+              if (!user.rooms.includes(roomId)) {
+                user.rooms.push(roomId);
+              }
+
+              console.log(
+                `User ${userId} joined room ${roomId}`
+              );
+
+              return;
+            }
+
+            /*
+             * LEAVE ROOM
+             */
+            if (
+              parsedData.type ===
+              "leave_room"
+            ) {
+              const roomId =
+                String(parsedData.roomId);
+
+              user.rooms =
+                user.rooms.filter(
+                  (room) => room !== roomId
+                );
+
+              console.log(
+                `User ${userId} left room ${roomId}`
+              );
+
+              return;
+            }
+
+            /*
+             * DRAWING
+             *
+             * Drawing does NOT go into
+             * the Chat table.
+             */
+            if (
+              parsedData.type === "draw"
+            ) {
+              const roomId =
+                String(parsedData.roomId);
+
+              const shape =
+                parsedData.shape;
+
+              if (!shape) {
+                console.log(
+                  "Invalid drawing data"
+                );
+
+                return;
+              }
+
+              users.forEach(
+                (connectedUser) => {
+                  if (
+                    connectedUser.rooms.includes(
+                      roomId
+                    )
+                  ) {
+                    connectedUser.ws.send(
+                      JSON.stringify({
+                        type: "draw",
+                        roomId,
+                        shape,
+                      })
+                    );
+                  }
+                }
+              );
+
+              return;
+            }
+
+            /*
+             * CHAT
+             *
+             * Only actual chat messages
+             * are saved in Prisma.
+             */
+            if (
+              parsedData.type === "chat"
+            ) {
+              const roomSlug =
+                String(parsedData.roomId);
+
+              const message =
+                String(parsedData.message);
+
+              if (!message.trim()) {
+                return;
+              }
+
+              /*
+               * The frontend is using the
+               * room slug, while Prisma's
+               * Chat.roomId is an Int.
+               *
+               * Resolve slug -> numeric ID.
+               */
+              const room =
+                await prismaClient.room.findUnique(
+                  {
+                    where: {
+                      slug: roomSlug,
+                    },
+                  }
+                );
+
+              if (!room) {
+                console.log(
+                  `Room not found: ${roomSlug}`
+                );
+
+                return;
+              }
+
+              /*
+               * Save chat message.
+               */
+              await prismaClient.chat.create({
+                data: {
+                  roomId: room.id,
+                  message,
+                  userId,
+                },
+              });
+
+              /*
+               * Broadcast chat message.
+               */
+              users.forEach(
+                (connectedUser) => {
+                  if (
+                    connectedUser.rooms.includes(
+                      roomSlug
+                    )
+                  ) {
+                    connectedUser.ws.send(
+                      JSON.stringify({
+                        type: "chat",
+                        roomId: roomSlug,
+                        message,
+                        userId,
+                      })
+                    );
+                  }
+                }
+              );
+
+              return;
+            }
+
+            console.log(
+              "Unknown message type:",
+              parsedData.type
+            );
+          } catch (error) {
+            console.error(
+              "WebSocket message error:",
+              error
             );
           }
-        });
-      }
-    });
-  });
+        }
+      );
+
+      ws.on("close", () => {
+        console.log(
+          "WebSocket user disconnected:",
+          userId
+        );
+
+        const index =
+          users.findIndex(
+            (user) => user.ws === ws
+          );
+
+        if (index !== -1) {
+          users.splice(index, 1);
+        }
+      });
+
+      ws.on("error", (error) => {
+        console.error(
+          "WebSocket error:",
+          error
+        );
+      });
+    }
+  );
 
   return wss;
 }

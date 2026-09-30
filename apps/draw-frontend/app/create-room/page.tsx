@@ -1,32 +1,48 @@
 "use client";
+
 import { PencilRuler } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { HTTP_BACKEND } from "@/config";
+
 export default function SigninPage() {
     const router = useRouter();
+
     const [formData, setFormData] = useState({
         name: "",
     });
 
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleInputChange = (
+        e: React.ChangeEvent<HTMLInputElement>
+    ) => {
         const { id, value } = e.target;
-        setFormData((prev) => ({ ...prev, [id]: value }));
+
+        setFormData((prev) => ({
+            ...prev,
+            [id]: value,
+        }));
     };
 
-    const createRoom = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+    const createRoom = async (
+        e: React.FormEvent<HTMLFormElement>
+    ) => {
+        e.preventDefault();
 
-    if (formData.name) {
+        if (!formData.name) {
+            return;
+        }
+
         try {
             const token = localStorage.getItem("token");
-             if (!token) {
+
+            if (!token) {
                 toast.error("Please sign in first");
                 router.push("/signin");
                 return;
             }
+
             const data = {
                 name: formData.name,
             };
@@ -41,16 +57,32 @@ export default function SigninPage() {
                 }
             );
 
-            const roomId = response.data.roomId;
+            console.log(" CREATE ROOM RESPONSE:", response.data);
+
+            // Get the room identifier from the backend response.
+            const roomId =
+                response.data.roomId ??
+                response.data.slug ??
+                response.data.id;
+
+            if (!roomId) {
+                console.error("Room ID was not returned:", response.data);
+                toast.error("Room ID was not returned");
+                return;
+            }
+
+            console.log("ROOM ID:", roomId);
 
             toast.success("Room created successfully");
-            router.push("/canvas/" + roomId);
+
+            router.push(`/canvas/${roomId}`);
         } catch (error) {
-            console.log(error);
+            console.error("Create room error:", error);
+
             toast.error("Something went wrong");
         }
-    }
-};
+    };
+
     return (
         <>
             <div className="bg-gradient-to-t from-indigo-900 to-white via-indigo-300 dark:from-gray-950 dark:to-indigo-900">
@@ -62,6 +94,7 @@ export default function SigninPage() {
                         }}
                     />
                 </div>
+
                 <div className="flex min-h-screen items-center justify-center">
                     <div className="w-full max-w-md p-8 bg-white rounded-lg shadow-md">
                         <div className="text-center">
@@ -69,7 +102,11 @@ export default function SigninPage() {
                                 Create a room and collaborate
                             </h1>
                         </div>
-                        <form className="mt-6" onSubmit={createRoom}>
+
+                        <form
+                            className="mt-6"
+                            onSubmit={createRoom}
+                        >
                             <div className="mb-4">
                                 <label
                                     htmlFor="name"
@@ -77,6 +114,7 @@ export default function SigninPage() {
                                 >
                                     Please enter your name
                                 </label>
+
                                 <input
                                     type="text"
                                     id="name"
@@ -87,6 +125,7 @@ export default function SigninPage() {
                                     placeholder="Harkirat"
                                 />
                             </div>
+
                             <div>
                                 <button
                                     type="submit"

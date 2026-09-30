@@ -1,12 +1,15 @@
-import { RoomCanvas } from "@/components/RoomCanvas";
+import RoomCanvas from "@/components/RoomCanvas";
 
-export default async function CanvasPage({ params }: {
-    params: {
-        roomId: string
-    }
+export default async function CanvasPage({
+  params,
+}: {
+  params: Promise<{
+    roomid: string;
+  }>;
 }) {
-    const roomId = (await params).roomId;
+  const { roomid } = await params;
 
-    return <RoomCanvas roomId={roomId} />
-   
+  console.log("Room ID from URL:", roomid);
+
+  return <RoomCanvas roomId={roomid} />;
 }

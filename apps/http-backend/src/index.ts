@@ -127,12 +127,14 @@ app.post("/signin", async (req, res) => {
 
 app.post("/room", middleware, async (req, res) => {
     const parsedData = CreateRoomSchema.safeParse(req.body);
+
     if (!parsedData.success) {
-        res.json({
-            message: "Incorrect inputs"
-        })
+        res.status(411).json({
+            message: "Incorrect inputs",
+        });
         return;
     }
+
     // @ts-ignore: TODO: Fix this
     const userId = req.userId;
 
@@ -140,21 +142,21 @@ app.post("/room", middleware, async (req, res) => {
         const room = await prismaClient.room.create({
             data: {
                 slug: parsedData.data.name,
-                adminId: userId
-            }
-        })
+                adminId: userId,
+            },
+        });
 
         res.json({
-            roomId: room.id
-        })
+            roomId: room.slug,
+        });
     } catch (e) {
         console.error("ROOM CREATION ERROR:", e);
 
         return res.status(500).json({
             message: "Room creation failed",
-        })
+        });
     }
-})
+});
 
 app.get("/chats/:roomId", async (req, res) => {
     try {
