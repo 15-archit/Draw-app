@@ -7,10 +7,12 @@ import { prismaClient } from "@repo/db/client";
 import bcrypt from "bcrypt";
 import cors from "cors";
 
-const allowedOrigins = [
-    "http://localhost:3001",
-    "http://localhost:3000"
-];
+const allowedOrigins = (
+  process.env.ALLOWED_ORIGINS || "http://localhost:3000,http://localhost:3001"
+)
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
 
 
 const app: Express = express();
@@ -135,7 +137,7 @@ app.post("/room", middleware, async (req, res) => {
         return;
     }
 
-    // @ts-ignore: TODO: Fix this
+    // @ts-ignore
     const userId = req.userId;
 
     try {

@@ -1,2 +1,7 @@
+const secret = process.env.JWT_SECRET;
 
-export const JWT_SECRET = process.env.JWT_SECRET || "123123";
+if (!secret && process.env.NODE_ENV === "production") {
+  throw new Error("JWT_SECRET environment variable is required in production");
+}
+
+export const JWT_SECRET = secret || "dev-only-secret-change-me";

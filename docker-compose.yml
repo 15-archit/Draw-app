@@ -1,21 +1,21 @@
 services:
   postgres:
-    image: postgres
-
+    image: postgres:18-alpine
     container_name: draw-postgres
-
     restart: always
-
     ports:
       - "5432:5432"
-
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: password
       POSTGRES_DB: drawdb
-
     volumes:
       - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d drawdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
 volumes:
   postgres_data:
