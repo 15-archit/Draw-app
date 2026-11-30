@@ -18,6 +18,21 @@ const allowedOrigins = (
 const app: Express = express();
 app.use(express.json());
 
+
+app.get("/healthz", (_req, res) => {
+  res.status(200).json({ status: "ok" });
+});
+
+app.get("/readyz", async (_req, res) => {
+  try {
+    await prismaClient.$queryRaw`SELECT 1`;
+    res.status(200).json({ status: "ready" });
+  } catch {
+    res.status(503).json({ status: "not ready" });
+  }
+});
+
+
 app.use(cors({
     origin: function (origin, callback) {
         if (!origin || allowedOrigins.includes(origin)) {

@@ -1,3 +1,4 @@
+import http from "http";
 import { WebSocket, WebSocketServer } from "ws";
 import { checkUser } from "./auth";
 import { prismaClient } from "@repo/db/client";
@@ -11,9 +12,34 @@ interface User {
 export function createWebSocketServer(port: number) {
   const users: User[] = [];
 
-  const wss = new WebSocketServer({
-    port,
+  const server = http.createServer((req, res) => {
+    if (req.url === "/healthz") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ status: "ok" }));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
   });
+
+  const wss = new WebSocketServer({ server });
+
+  server.on("listening", () => {
+    wss.emit("listening");
+  });
+
+  const originalClose = wss.close.bind(wss);
+  wss.close = (cb?: (err?: Error) => void) => {
+    originalClose((wssErr) => {
+      if (!server.listening) {
+        cb?.(wssErr);
+        return;
+      }
+      server.close((serverErr) => {
+        cb?.(wssErr ?? serverErr);
+      });
+    });
+  };
 
   wss.on(
     "connection",
@@ -277,6 +303,8 @@ export function createWebSocketServer(port: number) {
       });
     }
   );
+
+  server.listen(port);
 
   return wss;
 }

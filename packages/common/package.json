@@ -1,12 +1,19 @@
 {
   "name": "@repo/common",
   "version": "1.0.0",
+  "main": "./dist/types.js",
+  "types": "./dist/types.d.ts",
   "exports": {
-    "./types": "./src/types.ts"
+    "./types": {
+      "types": "./dist/types.d.ts",
+      "default": "./dist/types.js"
+    }
   },
-  "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "tsc"
+  },
+  "dependencies": {
+    "zod": "^3.24.1"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*"
@@ -14,8 +21,5 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": "",
-  "dependencies": {
-    "zod": "^3.24.1"
-  }
+  "description": ""
 }
