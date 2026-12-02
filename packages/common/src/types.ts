@@ -8,8 +8,8 @@ export const CreateUserSchema = z.object({
 })
 
 export const SigninSchema = z.object({
-    email: z.string().min(3).max(20),
-    password: z.string(),
+    email: z.string().email(),
+    password: z.string().min(1),
 })
 
 export const CreateRoomSchema = z.object({

@@ -30,11 +30,13 @@ export function createWebSocketServer(port: number) {
 
   const originalClose = wss.close.bind(wss);
   wss.close = (cb?: (err?: Error) => void) => {
+    wss.clients.forEach((client) => client.terminate());
     originalClose((wssErr) => {
       if (!server.listening) {
         cb?.(wssErr);
         return;
       }
+      server.closeAllConnections();
       server.close((serverErr) => {
         cb?.(wssErr ?? serverErr);
       });

@@ -95,7 +95,7 @@ describe("Room API", () => {
       expect(response.status).toBe(200);
 
       expect(response.body).toEqual({
-        roomId: 1,
+        roomId: "my-room",
       });
 
       expect(prismaClient.room.create).toHaveBeenCalledWith({

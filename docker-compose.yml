@@ -1,84 +1,21 @@
 services:
   postgres:
     image: postgres:18-alpine
-    restart: unless-stopped
+    container_name: draw-postgres
+    restart: always
+    ports:
+      - "5432:5432"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: password
       POSTGRES_DB: drawdb
     volumes:
-      - postgres_prod_data:/var/lib/postgresql
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d drawdb"]
       interval: 5s
       timeout: 5s
       retries: 5
 
-  db-migrate:
-    build:
-      context: .
-      dockerfile: docker/db-migrate.Dockerfile
-    environment:
-      DATABASE_URL: postgresql://postgres:password@postgres:5432/drawdb
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: "no"
-
-  http-backend:
-    build:
-      context: .
-      dockerfile: docker/http-backend.Dockerfile
-    ports:
-      - "4001:4001"
-    environment:
-      PORT: "4001"
-      DATABASE_URL: postgresql://postgres:password@postgres:5432/drawdb
-      JWT_SECRET: local-compose-test-secret
-      ALLOWED_ORIGINS: http://localhost:3000,http://localhost:3001
-    depends_on:
-      db-migrate:
-        condition: service_completed_successfully
-
-  ws-backend:
-    build:
-      context: .
-      dockerfile: docker/ws-backend.Dockerfile
-    ports:
-      - "8080:8080"
-    environment:
-      PORT: "8080"
-      DATABASE_URL: postgresql://postgres:password@postgres:5432/drawdb
-      JWT_SECRET: local-compose-test-secret
-    depends_on:
-      db-migrate:
-        condition: service_completed_successfully
-
-  draw-frontend:
-    build:
-      context: .
-      dockerfile: docker/draw-frontend.Dockerfile
-      args:
-        NEXT_PUBLIC_HTTP_BACKEND: http://localhost:4001
-        NEXT_PUBLIC_WS_URL: ws://localhost:8080
-    ports:
-      - "3001:3001"
-    depends_on:
-      - http-backend
-      - ws-backend
-
-  web:
-    build:
-      context: .
-      dockerfile: docker/web.Dockerfile
-      args:
-        NEXT_PUBLIC_HTTP_BACKEND: http://localhost:4001
-        NEXT_PUBLIC_WS_URL: ws://localhost:8080
-    ports:
-      - "3000:3000"
-    depends_on:
-      - http-backend
-      - ws-backend
-
 volumes:
-  postgres_prod_data:
+  postgres_data:

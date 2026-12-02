@@ -94,7 +94,7 @@ describe("Auth Middleware", () => {
     vi.mocked(jwt.verify).mockImplementation(
     () =>
       ({
-        userId: "user-123",
+        userId: "user-456",
       }) as jwt.JwtPayload
   );
 

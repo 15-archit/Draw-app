@@ -10,6 +10,9 @@ vi.mock("../../src/auth", () => ({
 
 vi.mock("@repo/db/client", () => ({
   prismaClient: {
+    room: {
+      findUnique: vi.fn(),
+    },
     chat: {
       create: vi.fn(),
     },
@@ -21,6 +24,13 @@ describe("WebSocket server", () => {
 
   beforeEach(async () => {
     vi.mocked(checkUser).mockReturnValue("user-123");
+
+    vi.mocked(prismaClient.room.findUnique).mockResolvedValue({
+      id: 1,
+      slug: "1",
+      adminId: "user-123",
+      createdAt: new Date(),
+    } as any);
 
     vi.mocked(prismaClient.chat.create).mockResolvedValue({
       id: 1,
@@ -189,7 +199,8 @@ describe("WebSocket server", () => {
     expect(JSON.parse(receivedMessage)).toEqual({
       type: "chat",
       message: "Hello everyone",
-      roomId: 1,
+      roomId: "1",
+      userId:"user-123"
     });
 
     clientA.close();
@@ -297,7 +308,7 @@ describe("WebSocket server", () => {
     clientB.send(
       JSON.stringify({
         type: "leave_room",
-        room: 1,
+        roomId: 1,
       })
     );
 
