@@ -34,6 +34,10 @@ ENV PORT=3001
 RUN addgroup --system --gid 1001 nodejs \
   && adduser --system --uid 1001 nextjs
 
+RUN rm -rf /usr/local/lib/node_modules/npm \
+  /usr/local/lib/node_modules/corepack \
+  /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+  /opt/yarn* /usr/local/bin/yarn /usr/local/bin/yarnpkg  
 COPY --from=builder --chown=nextjs:nodejs /app/apps/draw-frontend/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/apps/draw-frontend/.next/static ./apps/draw-frontend/.next/static
 # Uncomment if you add a public/ folder to apps/draw-frontend:
