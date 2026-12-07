@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "draw-app.fullname" . }}-draw-frontend
+  labels:
+    {{- include "draw-app.labels" . | nindent 4 }}
+    app.kubernetes.io/name: draw-frontend
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  replicas: {{ .Values.drawFrontend.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: draw-frontend
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: draw-frontend
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      containers:
+        - name: draw-frontend
+          image: "{{ .Values.imageRegistry }}/draw-app-draw-frontend:{{ .Values.imageTag }}"
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.drawFrontend.port }}
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.drawFrontend.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "draw-app.fullname" . }}-draw-frontend
+  labels:
+    {{- include "draw-app.labels" . | nindent 4 }}
+    app.kubernetes.io/name: draw-frontend
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  ports:
+    - name: http
+      port: {{ .Values.drawFrontend.port }}
+      targetPort: http
+  selector:
+    app.kubernetes.io/name: draw-frontend
+    app.kubernetes.io/instance: {{ .Release.Name }}

@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "draw-app.fullname" . }}-http-backend
+  labels:
+    {{- include "draw-app.labels" . | nindent 4 }}
+    app.kubernetes.io/name: http-backend
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  replicas: {{ .Values.httpBackend.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: http-backend
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: http-backend
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      containers:
+        - name: http-backend
+          image: "{{ .Values.imageRegistry }}/draw-app-http-backend:{{ .Values.imageTag }}"
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.httpBackend.port }}
+          env:
+            - name: PORT
+              value: {{ .Values.httpBackend.port | quote }}
+            - name: ALLOWED_ORIGINS
+              value: {{ .Values.cors.allowedOrigins | quote }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "draw-app.fullname" . }}-secrets
+                  key: DATABASE_URL
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "draw-app.fullname" . }}-secrets
+                  key: JWT_SECRET
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.httpBackend.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "draw-app.fullname" . }}-http-backend
+  labels:
+    {{- include "draw-app.labels" . | nindent 4 }}
+    app.kubernetes.io/name: http-backend
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  ports:
+    - name: http
+      port: {{ .Values.httpBackend.port }}
+      targetPort: http
+  selector:
+    app.kubernetes.io/name: http-backend
+    app.kubernetes.io/instance: {{ .Release.Name }}

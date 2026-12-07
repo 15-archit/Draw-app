@@ -1,0 +1,6 @@
+imageRegistry: "15archit"
+imageTag: "latest"
+imagePullPolicy: IfNotPresent
+
+postgres:
+  enabled: true
