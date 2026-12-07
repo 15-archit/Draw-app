@@ -1,5 +1,5 @@
 imageRegistry: "15archit"
-imageTag: "latest"
+imageTag: "0533786fe81fb452a6c71a97807f19697d57d388"
 imagePullPolicy: IfNotPresent
 
 postgres:
