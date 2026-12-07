@@ -3,10 +3,14 @@ name: Build, Scan & Push to Docker Hub
 on:
   push:
     branches: [main]
+    paths-ignore:
+      -'helm/**'
+      -'argocd/**'
+      -'**.md'
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pull-requests: write
 
 jobs:
@@ -80,3 +84,26 @@ jobs:
         run: |
           docker push "${{ env.IMAGE_NAME }}:${{ github.sha }}"
           docker push "${{ env.IMAGE_NAME }}:latest"
+
+  update-gitops:
+    name: Bump Helm Image Tag (GitOps)
+    needs: build-scan-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Update imageTag in values-local.yaml
+        run: |
+          sed -i 's|^imageTag:.*|imageTag: "${{ github.sha }}"|' helm/draw-app/values-local.yaml
+          git diff helm/draw-app/values-local.yaml
+
+      - name: Commit and push GitOps update
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add helm/draw-app/values-local.yaml
+          git diff --staged --quiet || (git commit -m "chore(gitops): deploy image tag ${{ github.sha }}" && git pull --rebase origin main && git push origin main)        

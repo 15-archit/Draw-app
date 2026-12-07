@@ -73,3 +73,18 @@ jobs:
 
       - name: Run all test suites
         run: pnpm test
+
+  helm-validate:
+    name: Lint & Render Helm Chart
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+
+      - name: Lint and dry-run render chart
+        run: |
+          helm lint helm/draw-app -f helm/draw-app/values-local.yaml
+          helm template draw-app helm/draw-app -f helm/draw-app/values-local.yaml > /dev/null      
