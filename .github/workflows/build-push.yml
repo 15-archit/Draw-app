@@ -7,6 +7,7 @@ on:
       -'helm/**'
       -'argocd/**'
       -'**.md'
+      'mesh/**'
   workflow_dispatch:
 
 permissions:
