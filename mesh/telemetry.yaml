@@ -1,0 +1,29 @@
+apiVersion: telemetry.istio.io/v1
+kind: Telemetry
+metadata:
+  name: telemetry-gateway
+  namespace: draw-app
+spec:
+  targetRefs:
+    - kind: Gateway
+      name: draw-app-gateway
+      group: gateway.networking.k8s.io
+  tracing:
+    - providers:
+        - name: jaeger-tracing
+      randomSamplingPercentage: 100
+---
+apiVersion: telemetry.istio.io/v1
+kind: Telemetry
+metadata:
+  name: telemetry-waypoint
+  namespace: draw-app
+spec:
+  targetRefs:
+    - kind: Gateway
+      name: waypoint
+      group: gateway.networking.k8s.io
+  tracing:
+    - providers:
+        - name: jaeger-tracing
+      randomSamplingPercentage: 100
