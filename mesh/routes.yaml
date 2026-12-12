@@ -24,6 +24,12 @@ spec:
         - path:
             type: PathPrefix
             value: /ws
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
       timeouts:
         request: "0s"
         backendRequest: "0s"
