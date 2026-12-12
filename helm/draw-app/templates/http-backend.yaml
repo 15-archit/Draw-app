@@ -15,6 +15,10 @@ spec:
       app.kubernetes.io/instance: {{ .Release.Name }}
   template:
     metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ .Values.httpBackend.port | quote }}
+        prometheus.io/path: "/metrics"
       labels:
         app.kubernetes.io/name: http-backend
         app.kubernetes.io/instance: {{ .Release.Name }}
@@ -41,6 +45,10 @@ spec:
                 secretKeyRef:
                   name: {{ include "draw-app.fullname" . }}-secrets
                   key: JWT_SECRET
+            - name: OTEL_SERVICE_NAME
+              value: "draw-app-http-backend"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.observability.otlpEndpoint | quote }}
           livenessProbe:
             httpGet:
               path: /healthz

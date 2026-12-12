@@ -1,3 +1,4 @@
+import "./tracing";
 import app from ".";
 
 const PORT = Number(process.env.PORT) || 4001;

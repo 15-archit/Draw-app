@@ -59,3 +59,7 @@ web:
     limits:
       cpu: 300m
       memory: 256Mi
+
+
+observability:
+  otlpEndpoint: "http://jaeger.observability.svc.cluster.local:4318"      

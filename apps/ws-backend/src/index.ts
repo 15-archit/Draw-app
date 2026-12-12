@@ -2,6 +2,13 @@ import http from "http";
 import { WebSocket, WebSocketServer } from "ws";
 import { checkUser } from "./auth";
 import { prismaClient } from "@repo/db/client";
+import {
+  register,
+  wsActiveConnections,
+  wsActiveRooms,
+  wsMessagesTotal,
+} from "./metrics";
+
 
 interface User {
   ws: WebSocket;
@@ -12,12 +19,24 @@ interface User {
 export function createWebSocketServer(port: number) {
   const users: User[] = [];
 
-  const server = http.createServer((req, res) => {
+  const syncWsMetrics = () => {
+  wsActiveConnections.set(users.length);
+  const activeRooms = new Set(users.flatMap((u) => u.rooms));
+  wsActiveRooms.set(activeRooms.size);
+};
+
+  const server = http.createServer(async(req, res) => {
     if (req.url === "/healthz") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ status: "ok" }));
       return;
     }
+
+    if (req.url === "/metrics") {
+    res.writeHead(200, { "Content-Type": register.contentType });
+    res.end( await register.metrics());
+    return;
+  }
     res.writeHead(404);
     res.end();
   });
@@ -76,6 +95,7 @@ export function createWebSocketServer(port: number) {
         rooms: [],
         ws,
       });
+      syncWsMetrics();
 
       console.log(
         "WebSocket user connected:",
@@ -88,6 +108,7 @@ export function createWebSocketServer(port: number) {
           try {
             const parsedData =
               JSON.parse(data.toString());
+              wsMessagesTotal.inc({ type: String(parsedData.type || "unknown") });
 
             console.log(
               "Message received:",
@@ -114,6 +135,7 @@ export function createWebSocketServer(port: number) {
 
               if (!user.rooms.includes(roomId)) {
                 user.rooms.push(roomId);
+                syncWsMetrics();
               }
 
               console.log(
@@ -137,6 +159,7 @@ export function createWebSocketServer(port: number) {
                 user.rooms.filter(
                   (room) => room !== roomId
                 );
+                syncWsMetrics();
 
               console.log(
                 `User ${userId} left room ${roomId}`
@@ -294,6 +317,7 @@ export function createWebSocketServer(port: number) {
 
         if (index !== -1) {
           users.splice(index, 1);
+          syncWsMetrics();
         }
       });
 

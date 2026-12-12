@@ -6,6 +6,7 @@ import { CreateUserSchema, SigninSchema, CreateRoomSchema } from "@repo/common/t
 import { prismaClient } from "@repo/db/client";
 import bcrypt from "bcrypt";
 import cors from "cors";
+import { metricsMiddleware, register } from "./metrics";
 
 const allowedOrigins = (
   process.env.ALLOWED_ORIGINS || "http://localhost:3000,http://localhost:3001"
@@ -17,6 +18,7 @@ const allowedOrigins = (
 
 const app: Express = express();
 app.use(express.json());
+app.use(metricsMiddleware);
 
 
 app.get("/healthz", (_req, res) => {
@@ -30,6 +32,11 @@ app.get("/readyz", async (_req, res) => {
   } catch {
     res.status(503).json({ status: "not ready" });
   }
+});
+
+app.get("/metrics", async (_req, res) => {
+  res.set("Content-Type", register.contentType);
+  res.end(await register.metrics());
 });
 
 
