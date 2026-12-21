@@ -9,6 +9,7 @@ on:
       -'**.md'
       -'mesh/**'
       -'observability/**'
+      -'docs/**'
   workflow_dispatch:
 
 permissions:
