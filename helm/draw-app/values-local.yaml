@@ -1,5 +1,5 @@
 imageRegistry: "15archit"
-imageTag: "a994975df6277d1af0ef52180547bc5fb71f62e7"
+imageTag: "9652594a97cd9e23e68e083b82c0e93bc3960412"
 imagePullPolicy: IfNotPresent
 
 postgres:
