@@ -37,6 +37,15 @@ data:
       scrape_interval: 15s
       evaluation_interval: 15s
 
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets:
+                - alertmanager.observability.svc.cluster.local:9093
+
+    rule_files:
+      - /etc/prometheus/alert-rules.yml
+
     scrape_configs:
       - job_name: "draw-app-pods"
         kubernetes_sd_configs:
@@ -63,6 +72,64 @@ data:
           - source_labels: [__meta_kubernetes_pod_name]
             action: replace
             target_label: pod
+
+  alert-rules.yml: |
+    groups:
+      - name: draw-app-sre-alerts
+        rules:
+          - alert: BackendTargetDown
+            expr: up{job="draw-app-pods", service=~"http-backend|ws-backend"} == 0
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Prometheus scrape target down for {{ $labels.service }}"
+              description: "Pod {{ $labels.pod }} in service {{ $labels.service }} has been unreachable by Prometheus for over 1 minute (pod crash or mTLS scrape break)."
+
+          - alert: HttpBackendHigh5xxRate
+            expr: |
+              (
+                sum by (service) (rate(http_requests_total{service="http-backend", status_code=~"5.."}[2m]))
+                /
+                sum by (service) (rate(http_requests_total{service="http-backend"}[2m]))
+              ) > 0.02
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: "High 5xx error rate on http-backend ({{ $value | humanizePercentage }})"
+              description: "More than 2% of HTTP requests to {{ $labels.service }} returned 5xx errors over the last 2 minutes."
+
+          - alert: HttpBackendHighLatency
+            expr: |
+              histogram_quantile(
+                0.95,
+                sum by (le, service) (rate(http_request_duration_seconds_bucket{service="http-backend"}[5m]))
+              ) > 0.5
+            for: 2m
+            labels:
+              severity: warning
+            annotations:
+              summary: "High p95 latency on http-backend ({{ $value | humanizeDuration }})"
+              description: "p95 HTTP request latency on {{ $labels.service }} has exceeded 500ms for over 2 minutes."
+
+          - alert: BackendHighMemoryRSS
+            expr: process_resident_memory_bytes{job="draw-app-pods", service=~"http-backend|ws-backend"} > 200 * 1024 * 1024
+            for: 2m
+            labels:
+              severity: warning
+            annotations:
+              summary: "High memory usage on {{ $labels.service }} ({{ $value | humanize1024 }}B)"
+              description: "Pod {{ $labels.pod }} RSS memory exceeded 200Mi (~78% of container limit) for over 2 minutes."
+
+          - alert: WsBackendHighConnections
+            expr: ws_active_connections{service="ws-backend"} > 100
+            for: 2m
+            labels:
+              severity: warning
+            annotations:
+              summary: "High WebSocket concurrency on ws-backend ({{ $value }} active)"
+              description: "Single-replica ws-backend has more than 100 concurrent connections; evaluate Redis Pub/Sub horizontal scaling."
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -90,6 +157,7 @@ spec:
             - "--config.file=/etc/prometheus/prometheus.yml"
             - "--storage.tsdb.path=/prometheus"
             - "--storage.tsdb.retention.time=2d"
+            - "--web.enable-lifecycle"
           ports:
             - name: http
               containerPort: 9090
