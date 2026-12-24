@@ -5,6 +5,7 @@ metadata:
   labels:
     {{- include "draw-app.labels" . | nindent 4 }}
     app.kubernetes.io/name: http-backend
+    version: v1
   annotations:
     argocd.argoproj.io/sync-wave: "1"
 spec:
@@ -22,6 +23,7 @@ spec:
       labels:
         app.kubernetes.io/name: http-backend
         app.kubernetes.io/instance: {{ .Release.Name }}
+        version: v1
     spec:
       containers:
         - name: http-backend
@@ -71,6 +73,7 @@ spec:
             capabilities:
               drop: ["ALL"]
 ---
+# Parent Service (routes ingress & east-west traffic through the Ambient Waypoint)
 apiVersion: v1
 kind: Service
 metadata:
@@ -78,6 +81,8 @@ metadata:
   labels:
     {{- include "draw-app.labels" . | nindent 4 }}
     app.kubernetes.io/name: http-backend
+    istio.io/use-waypoint: waypoint
+    istio.io/ingress-use-waypoint: "true"
   annotations:
     argocd.argoproj.io/sync-wave: "1"
 spec:
@@ -88,3 +93,124 @@ spec:
   selector:
     app.kubernetes.io/name: http-backend
     app.kubernetes.io/instance: {{ .Release.Name }}
+---
+# Stable (v1) target Service for Waypoint canary splitting
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "draw-app.fullname" . }}-http-backend-v1
+  labels:
+    {{- include "draw-app.labels" . | nindent 4 }}
+    app.kubernetes.io/name: http-backend
+    version: v1
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  ports:
+    - name: http
+      port: {{ .Values.httpBackend.port }}
+      targetPort: http
+  selector:
+    app.kubernetes.io/name: http-backend
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    version: v1
+{{- if .Values.httpBackend.canary.enabled }}
+---
+# Canary (v2) Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "draw-app.fullname" . }}-http-backend-canary
+  labels:
+    {{- include "draw-app.labels" . | nindent 4 }}
+    app.kubernetes.io/name: http-backend
+    version: v2
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  replicas: {{ .Values.httpBackend.canary.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: http-backend
+      app.kubernetes.io/instance: {{ .Release.Name }}-canary
+      version: v2
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ .Values.httpBackend.port | quote }}
+        prometheus.io/path: "/metrics"
+      labels:
+        app.kubernetes.io/name: http-backend
+        app.kubernetes.io/instance: {{ .Release.Name }}-canary
+        version: v2
+    spec:
+      containers:
+        - name: http-backend
+          image: "{{ .Values.imageRegistry }}/draw-app-http-backend:{{ .Values.httpBackend.canary.imageTag | default .Values.imageTag }}"
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.httpBackend.port }}
+          env:
+            - name: PORT
+              value: {{ .Values.httpBackend.port | quote }}
+            - name: ALLOWED_ORIGINS
+              value: {{ .Values.cors.allowedOrigins | quote }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "draw-app.fullname" . }}-secrets
+                  key: DATABASE_URL
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "draw-app.fullname" . }}-secrets
+                  key: JWT_SECRET
+            - name: OTEL_SERVICE_NAME
+              value: "draw-app-http-backend-canary"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.observability.otlpEndpoint | quote }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.httpBackend.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+# Canary (v2) target Service for Waypoint canary splitting
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "draw-app.fullname" . }}-http-backend-v2
+  labels:
+    {{- include "draw-app.labels" . | nindent 4 }}
+    app.kubernetes.io/name: http-backend
+    version: v2
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  ports:
+    - name: http
+      port: {{ .Values.httpBackend.port }}
+      targetPort: http
+  selector:
+    app.kubernetes.io/name: http-backend
+    app.kubernetes.io/instance: {{ .Release.Name }}-canary
+    version: v2
+{{- end }}

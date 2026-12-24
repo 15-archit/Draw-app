@@ -19,6 +19,10 @@ postgres:
 httpBackend:
   replicas: 1
   port: 4001
+  canary:
+    enabled: true
+    replicas: 1
+    imageTag: "" # defaults to top-level .Values.imageTag; override to test a specific SHA
   resources:
     requests:
       cpu: 100m

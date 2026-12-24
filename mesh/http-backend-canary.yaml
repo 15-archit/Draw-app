@@ -1,0 +1,34 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: http-backend-canary
+  namespace: draw-app
+spec:
+  parentRefs:
+    - group: ""
+      kind: Service
+      name: draw-app-http-backend
+      port: 4001
+  rules:
+    - timeouts:
+        request: "5s"
+        backendRequest: "2s"
+      backendRefs:
+        - name: draw-app-http-backend-v1
+          port: 4001
+          weight: 90
+          filters:
+            - type: ResponseHeaderModifier
+              responseHeaderModifier:
+                set:
+                  - name: x-backend-version
+                    value: v1
+        - name: draw-app-http-backend-v2
+          port: 4001
+          weight: 10
+          filters:
+            - type: ResponseHeaderModifier
+              responseHeaderModifier:
+                set:
+                  - name: x-backend-version
+                    value: v2
